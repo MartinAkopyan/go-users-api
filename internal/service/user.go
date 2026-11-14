@@ -18,6 +18,7 @@ import (
 type UserRepository interface {
 	Create(ctx context.Context, u domain.User) (domain.User, error)
 	GetByID(ctx context.Context, id int64) (domain.User, error)
+	List(ctx context.Context, limit, offset int) ([]domain.User, error)
 }
 
 // UserService держит зависимости. Поле типа интерфейса: сервису всё равно,
@@ -66,4 +67,31 @@ func (s *UserService) GetByID(ctx context.Context, id int64) (domain.User, error
 	}
 
 	return usr, nil
+}
+
+const (
+	defaultLimit = 20
+	maxLimit     = 100
+)
+
+func (s *UserService) List(ctx context.Context, limit, offset int) ([]domain.User, error) {
+	if limit <= 0 {
+		limit = defaultLimit
+	}
+
+	if limit > maxLimit {
+		limit = maxLimit
+	}
+
+	if offset < 0 {
+		offset = 0
+	}
+
+	users, err := s.repo.List(ctx, limit, offset)
+
+	if err != nil {
+		return nil, fmt.Errorf("listing users: %w", err)
+	}
+
+	return users, nil
 }

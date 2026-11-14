@@ -37,6 +37,10 @@ func (f *fakeUserRepo) GetByID(ctx context.Context, id int64) (domain.User, erro
 	return domain.User{}, domain.ErrNotFound
 }
 
+func (f *fakeUserRepo) List(ctx context.Context, limit, offset int) ([]domain.User, error) {
+	return nil, nil
+}
+
 func newTestRouter(repo *fakeUserRepo) http.Handler {
 	svc := service.NewUserService(repo)
 	h := NewHandler(svc, slog.New(slog.DiscardHandler))

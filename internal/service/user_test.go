@@ -10,7 +10,9 @@ import (
 )
 
 type fakeUserRepo struct {
-	users map[string]domain.User
+	users     map[string]domain.User
+	gotLimit  int
+	gotOffset int
 }
 
 func (r *fakeUserRepo) Create(ctx context.Context, u domain.User) (domain.User, error) {
@@ -32,6 +34,12 @@ func (r *fakeUserRepo) GetByID(ctx context.Context, id int64) (domain.User, erro
 	}
 
 	return domain.User{}, domain.ErrNotFound
+}
+
+func (r *fakeUserRepo) List(ctx context.Context, limit, offset int) ([]domain.User, error) {
+	r.gotLimit = limit
+	r.gotOffset = offset
+	return nil, nil
 }
 
 func TestRegister_Success(t *testing.T) {
@@ -73,5 +81,43 @@ func TestRegister_DuplicateEmail(t *testing.T) {
 
 	if !errors.Is(err, domain.ErrAlreadyExists) {
 		t.Errorf("err = %v, want %v", err, domain.ErrAlreadyExists)
+	}
+}
+
+func TestList_Pagination(t *testing.T) {
+	tests := []struct {
+		name       string
+		limit      int
+		offset     int
+		wantLimit  int
+		wantOffset int
+	}{
+		{name: "defaults", limit: 0, offset: 0, wantLimit: 20, wantOffset: 0},
+		{name: "negative limit", limit: -5, offset: 0, wantLimit: 20, wantOffset: 0},
+		{name: "over max", limit: 500, offset: 0, wantLimit: 100, wantOffset: 0},
+		{name: "exactly max", limit: 100, offset: 0, wantLimit: 100, wantOffset: 0},
+		{name: "negative offset", limit: 10, offset: -3, wantLimit: 10, wantOffset: 0},
+		{name: "as is", limit: 10, offset: 40, wantLimit: 10, wantOffset: 40},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeUserRepo{users: make(map[string]domain.User)}
+			srv := NewUserService(repo)
+
+			_, err := srv.List(context.Background(), tt.limit, tt.offset)
+
+			if err != nil {
+				t.Fatalf("list failed: %v", err)
+			}
+
+			if repo.gotLimit != tt.wantLimit {
+				t.Errorf("limit = %d, want %d", repo.gotLimit, tt.wantLimit)
+			}
+
+			if repo.gotOffset != tt.wantOffset {
+				t.Errorf("offset = %d, want %d", repo.gotOffset, tt.wantOffset)
+			}
+		})
 	}
 }
