@@ -38,7 +38,13 @@ func (f *fakeUserRepo) GetByID(ctx context.Context, id int64) (domain.User, erro
 }
 
 func (f *fakeUserRepo) List(ctx context.Context, limit, offset int) ([]domain.User, error) {
-	return nil, nil
+	var users []domain.User
+
+	for _, u := range f.users {
+		users = append(users, u)
+	}
+
+	return users, nil
 }
 
 func newTestRouter(repo *fakeUserRepo) http.Handler {
@@ -183,6 +189,68 @@ func TestCreateUser_InvalidJSON(t *testing.T) {
 	repo := &fakeUserRepo{users: map[int64]domain.User{}}
 	router := newTestRouter(repo)
 	req := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader("ffa"))
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("got %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
+func TestListUsers_Success(t *testing.T) {
+	repo := &fakeUserRepo{users: map[int64]domain.User{
+		1: {ID: 1, FullName: "Ann", Email: "ann@mail.com", PasswordHash: "secret-hash", Role: domain.RoleUser},
+		2: {ID: 2, FullName: "Bob", Email: "bob@mail.com", PasswordHash: "secret-hash", Role: domain.RoleUser},
+	}}
+	router := newTestRouter(repo)
+	req := httptest.NewRequest(http.MethodGet, "/users", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	var users []userResponse
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	if strings.Contains(rec.Body.String(), "secret-hash") {
+		t.Errorf("response contains password hash: %s", rec.Body.String())
+	}
+
+	err := json.NewDecoder(rec.Body).Decode(&users)
+
+	if err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+
+	if len(users) != 2 {
+		t.Errorf("got %d, want %d", len(users), 2)
+	}
+}
+
+func TestListUsers_Empty(t *testing.T) {
+	repo := &fakeUserRepo{users: map[int64]domain.User{}}
+	router := newTestRouter(repo)
+	req := httptest.NewRequest(http.MethodGet, "/users", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	if strings.TrimSpace(rec.Body.String()) != "[]" {
+		t.Errorf("got %s, want %s", rec.Body.String(), "[]")
+	}
+}
+
+func TestListUsers_InvalidLimit(t *testing.T) {
+	repo := &fakeUserRepo{users: map[int64]domain.User{}}
+	router := newTestRouter(repo)
+	req := httptest.NewRequest(http.MethodGet, "/users?limit=abc", nil)
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)

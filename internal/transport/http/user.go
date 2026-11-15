@@ -79,3 +79,44 @@ func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, toUserResponse(u))
 }
+
+func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
+	limit, err := queryInt(r, "limit")
+
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid limit")
+		return
+	}
+
+	offset, err := queryInt(r, "offset")
+
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid offset")
+		return
+	}
+
+	users, err := h.svc.List(r.Context(), limit, offset)
+
+	if err != nil {
+		h.handleServiceError(w, err)
+		return
+	}
+
+	uResp := make([]userResponse, 0, len(users))
+
+	for _, u := range users {
+		uResp = append(uResp, toUserResponse(u))
+	}
+
+	writeJSON(w, http.StatusOK, uResp)
+}
+
+func queryInt(r *http.Request, key string) (int, error) {
+	v := r.URL.Query().Get(key)
+
+	if v == "" {
+		return 0, nil
+	}
+
+	return strconv.Atoi(v)
+}
