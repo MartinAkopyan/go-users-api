@@ -78,3 +78,21 @@ func (repo *UserRepo) List(ctx context.Context, limit, offset int) ([]domain.Use
 
 	return users, nil
 }
+
+func (repo *UserRepo) GetByEmail(ctx context.Context, email string) (domain.User, error) {
+	var u domain.User
+
+	err := repo.pool.QueryRow(ctx, `
+		select u.id, u.full_name, u.email, u.password_hash,
+		r.name, u.created_at, u.updated_at
+		from users u
+		join roles r on u.role_id = r.id
+		where u.email = $1`, email,
+	).Scan(&u.ID, &u.FullName, &u.Email, &u.PasswordHash, &u.Role, &u.CreatedAt, &u.UpdatedAt)
+
+	if err != nil {
+		return domain.User{}, mapDBError(err)
+	}
+
+	return u, nil
+}
