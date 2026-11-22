@@ -47,6 +47,16 @@ func (f *fakeUserRepo) List(ctx context.Context, limit, offset int) ([]domain.Us
 	return users, nil
 }
 
+func (f *fakeUserRepo) GetByEmail(ctx context.Context, email string) (domain.User, error) {
+	for _, u := range f.users {
+		if u.Email == email {
+			return u, nil
+		}
+	}
+
+	return domain.User{}, domain.ErrNotFound
+}
+
 func newTestRouter(repo *fakeUserRepo) http.Handler {
 	svc := service.NewUserService(repo)
 	h := NewHandler(svc, slog.New(slog.DiscardHandler))

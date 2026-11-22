@@ -42,6 +42,15 @@ func (r *fakeUserRepo) List(ctx context.Context, limit, offset int) ([]domain.Us
 	return nil, nil
 }
 
+func (r *fakeUserRepo) GetByEmail(ctx context.Context, email string) (domain.User, error) {
+	u, ok := r.users[email]
+	if !ok {
+		return domain.User{}, domain.ErrNotFound
+	}
+
+	return u, nil
+}
+
 func TestRegister_Success(t *testing.T) {
 	repo := &fakeUserRepo{users: make(map[string]domain.User)}
 	srv := NewUserService(repo)

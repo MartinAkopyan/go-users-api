@@ -19,6 +19,7 @@ type UserRepository interface {
 	Create(ctx context.Context, u domain.User) (domain.User, error)
 	GetByID(ctx context.Context, id int64) (domain.User, error)
 	List(ctx context.Context, limit, offset int) ([]domain.User, error)
+	GetByEmail(ctx context.Context, email string) (domain.User, error)
 }
 
 // UserService держит зависимости. Поле типа интерфейса: сервису всё равно,
