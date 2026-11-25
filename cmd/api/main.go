@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MartinAkopyan/go-users-api/internal/auth"
 	"github.com/MartinAkopyan/go-users-api/internal/config"
 	"github.com/MartinAkopyan/go-users-api/internal/repository/postgres"
 	"github.com/MartinAkopyan/go-users-api/internal/service"
@@ -44,7 +45,7 @@ func main() {
 // или не упадёт сервер. Любая ошибка возвращается наверх в main.
 func run() error {
 	// ---- Шаг 1: конфиг ----
-	// Читаем переменные окружения (DATABASE_URL, HTTP_ADDR). Если чего-то
+	// Читаем переменные окружения (DATABASE_URL, HTTP_ADDR, JWT_SECRET). Если чего-то
 	// обязательного нет, падаем сразу с понятной ошибкой, а не где-то позже.
 	cfg, err := config.Load()
 
@@ -125,10 +126,19 @@ func run() error {
 	// ---- Шаг 5: зависимости ----
 	// Собираем слои снизу вверх: каждому нужен уже созданный нижний.
 	// Пул уходит только в репозиторий, сервис получает репозиторий (как интерфейс),
-	// хендлер получает сервис. Аналог bind() в AppServiceProvider, только руками.
+	// хендлер получает сервисы. Аналог bind() в AppServiceProvider, только руками.
 	repo := postgres.NewUserRepo(pool)
 	svc := service.NewUserService(repo)
-	h := httptransport.NewHandler(svc, logger)
+
+	// Выпуск токенов: секрет подписи из конфига, токен живёт час.
+	// AuthService получает тот же repo, что и UserService (одна база на оба), а
+	// jwtManager как интерфейс service.TokenIssuer: подходит сам, потому что у
+	// *auth.JWTManager есть метод Issue с той же сигнатурой. Пакеты service и auth
+	// друг про друга не знают, связываются только здесь.
+	jwtManager := auth.NewJWTManager(cfg.JWTSecret, time.Hour)
+	authSvc := service.NewAuthService(repo, jwtManager)
+
+	h := httptransport.NewHandler(svc, authSvc, logger)
 
 	// ---- Шаг 6: роутер и HTTP-сервер ----
 	// Маршруты и middleware описаны в internal/transport/http/router.go (как

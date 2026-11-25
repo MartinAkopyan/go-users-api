@@ -2,13 +2,11 @@ package http
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-playground/validator/v10"
 )
 
 func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
@@ -22,25 +20,8 @@ func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.Email = strings.TrimSpace(req.Email)
-	err = h.validate.Struct(req)
 
-	if err != nil {
-		var verrs validator.ValidationErrors
-		if !errors.As(err, &verrs) {
-			h.handleServiceError(w, err)
-			return
-		}
-
-		fields := make(map[string]string)
-
-		for _, fe := range verrs {
-			fields[fe.Field()] = fe.Tag()
-		}
-
-		writeJSON(w, http.StatusBadRequest, map[string]any{
-			"error":  "validation failed",
-			"fields": fields,
-		})
+	if !h.validateRequest(w, req) {
 		return
 	}
 

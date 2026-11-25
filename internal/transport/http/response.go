@@ -23,6 +23,8 @@ func (h *Handler) handleServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "user already exists")
 	} else if errors.Is(err, domain.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "user not found")
+	} else if errors.Is(err, domain.ErrInvalidCredentials) {
+		writeError(w, http.StatusUnauthorized, "invalid credentials")
 	} else {
 		h.logger.Error("service error", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")

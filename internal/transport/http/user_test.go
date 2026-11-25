@@ -8,7 +8,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/MartinAkopyan/go-users-api/internal/auth"
 	"github.com/MartinAkopyan/go-users-api/internal/domain"
 	"github.com/MartinAkopyan/go-users-api/internal/service"
 )
@@ -59,7 +61,8 @@ func (f *fakeUserRepo) GetByEmail(ctx context.Context, email string) (domain.Use
 
 func newTestRouter(repo *fakeUserRepo) http.Handler {
 	svc := service.NewUserService(repo)
-	h := NewHandler(svc, slog.New(slog.DiscardHandler))
+	authSvc := service.NewAuthService(repo, auth.NewJWTManager("test-secret", time.Hour))
+	h := NewHandler(svc, authSvc, slog.New(slog.DiscardHandler))
 	return NewRouter(h)
 }
 

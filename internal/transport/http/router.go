@@ -14,5 +14,6 @@ func NewRouter(h *Handler) http.Handler {
 	r.Post("/users", h.CreateUser)
 	r.Get("/users", h.ListUsers)
 	r.Get("/users/{id}", h.GetUser)
+	r.Post("/login", h.Login)
 	return r
 }
