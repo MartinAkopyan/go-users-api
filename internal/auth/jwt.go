@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"fmt"
 	"strconv"
 	"time"
 
@@ -34,4 +35,29 @@ func (m *JWTManager) Issue(ID int64, role domain.Role) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
 	return token.SignedString(m.secret)
+}
+
+func (m *JWTManager) Parse(tokenStr string) (int64, domain.Role, error) {
+	var claims Claims
+	_, err := jwt.ParseWithClaims(
+		tokenStr,
+		&claims,
+		func(t *jwt.Token) (any, error) {
+			return m.secret, nil
+		},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithExpirationRequired(),
+	)
+
+	if err != nil {
+		return 0, "", fmt.Errorf("parse token: %w", err)
+	}
+
+	id, err := strconv.ParseInt(claims.Subject, 10, 64)
+
+	if err != nil {
+		return 0, "", fmt.Errorf("parse subject: %w", err)
+	}
+
+	return id, domain.Role(claims.Role), nil
 }
