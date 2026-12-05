@@ -130,15 +130,18 @@ func run() error {
 	repo := postgres.NewUserRepo(pool)
 	svc := service.NewUserService(repo)
 
-	// Выпуск токенов: секрет подписи из конфига, токен живёт час.
-	// AuthService получает тот же repo, что и UserService (одна база на оба), а
-	// jwtManager как интерфейс service.TokenIssuer: подходит сам, потому что у
-	// *auth.JWTManager есть метод Issue с той же сигнатурой. Пакеты service и auth
-	// друг про друга не знают, связываются только здесь.
+	// Токены: секрет подписи из конфига, токен живёт час.
+	// Один jwtManager работает в двух ролях, и у каждой свой интерфейс:
+	//   - service.TokenIssuer (метод Issue): AuthService выпускает токен при логине;
+	//   - httptransport.TokenParser (метод Parse): middleware requireAuth проверяет
+	//     токен из заголовка Authorization.
+	// *auth.JWTManager подходит под оба сам, потому что у него есть оба метода.
+	// Пакеты service и transport/http про auth не знают, связываются только здесь.
+	// AuthService получает тот же repo, что и UserService (одна база на оба).
 	jwtManager := auth.NewJWTManager(cfg.JWTSecret, time.Hour)
 	authSvc := service.NewAuthService(repo, jwtManager)
 
-	h := httptransport.NewHandler(svc, authSvc, logger)
+	h := httptransport.NewHandler(svc, authSvc, jwtManager, logger)
 
 	// ---- Шаг 6: роутер и HTTP-сервер ----
 	// Маршруты и middleware описаны в internal/transport/http/router.go (как

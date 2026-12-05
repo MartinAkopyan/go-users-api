@@ -15,6 +15,8 @@ import (
 	"github.com/MartinAkopyan/go-users-api/internal/service"
 )
 
+const testSecret = "test-secret"
+
 type fakeUserRepo struct {
 	users map[int64]domain.User
 }
@@ -61,9 +63,21 @@ func (f *fakeUserRepo) GetByEmail(ctx context.Context, email string) (domain.Use
 
 func newTestRouter(repo *fakeUserRepo) http.Handler {
 	svc := service.NewUserService(repo)
-	authSvc := service.NewAuthService(repo, auth.NewJWTManager("test-secret", time.Hour))
-	h := NewHandler(svc, authSvc, slog.New(slog.DiscardHandler))
+	jwtManager := auth.NewJWTManager(testSecret, time.Hour)
+	authSvc := service.NewAuthService(repo, jwtManager)
+	h := NewHandler(svc, authSvc, jwtManager, slog.New(slog.DiscardHandler))
 	return NewRouter(h)
+}
+
+func testToken(t *testing.T, id int64, role domain.Role) string {
+	t.Helper()
+	token, err := auth.NewJWTManager(testSecret, time.Hour).Issue(id, role)
+
+	if err != nil {
+		t.Fatalf("failed to generate token: %v", err)
+	}
+
+	return token
 }
 
 func TestGetUser_Success(t *testing.T) {
@@ -74,6 +88,7 @@ func TestGetUser_Success(t *testing.T) {
 	router := newTestRouter(repo)
 	var resp userResponse
 	req := httptest.NewRequest(http.MethodGet, "/users/1", nil)
+	req.Header.Set("Authorization", "Bearer "+testToken(t, 1, domain.RoleUser))
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -101,6 +116,7 @@ func TestGetUser_NotFound(t *testing.T) {
 	repo := &fakeUserRepo{users: map[int64]domain.User{}}
 	router := newTestRouter(repo)
 	req := httptest.NewRequest(http.MethodGet, "/users/999", nil)
+	req.Header.Set("Authorization", "Bearer "+testToken(t, 1, domain.RoleUser))
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -114,6 +130,7 @@ func TestGetUser_InvalidID(t *testing.T) {
 	repo := &fakeUserRepo{users: map[int64]domain.User{}}
 	router := newTestRouter(repo)
 	req := httptest.NewRequest(http.MethodGet, "/users/abc", nil)
+	req.Header.Set("Authorization", "Bearer "+testToken(t, 1, domain.RoleUser))
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -218,6 +235,7 @@ func TestListUsers_Success(t *testing.T) {
 	}}
 	router := newTestRouter(repo)
 	req := httptest.NewRequest(http.MethodGet, "/users", nil)
+	req.Header.Set("Authorization", "Bearer "+testToken(t, 1, domain.RoleUser))
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -247,6 +265,7 @@ func TestListUsers_Empty(t *testing.T) {
 	repo := &fakeUserRepo{users: map[int64]domain.User{}}
 	router := newTestRouter(repo)
 	req := httptest.NewRequest(http.MethodGet, "/users", nil)
+	req.Header.Set("Authorization", "Bearer "+testToken(t, 1, domain.RoleUser))
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -264,6 +283,7 @@ func TestListUsers_InvalidLimit(t *testing.T) {
 	repo := &fakeUserRepo{users: map[int64]domain.User{}}
 	router := newTestRouter(repo)
 	req := httptest.NewRequest(http.MethodGet, "/users?limit=abc", nil)
+	req.Header.Set("Authorization", "Bearer "+testToken(t, 1, domain.RoleUser))
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
